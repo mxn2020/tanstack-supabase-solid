@@ -1,5 +1,6 @@
 import { supabase } from '../supabase-client'
 import type { Database } from '../database.types'
+import { prepareInsert, prepareUpdate } from '../supabase-helpers'
 
 type Prompt = Database['public']['Tables']['prompts']['Row']
 type PromptInsert = Database['public']['Tables']['prompts']['Insert']
@@ -32,12 +33,18 @@ export async function createPrompt(prompt: Omit<PromptInsert, 'user_id'>) {
   } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
 
+  const insertData: Database['public']['Tables']['prompts']['Insert'] = {
+    title: prompt.title,
+    content: prompt.content,
+    description: prompt.description,
+    category: prompt.category,
+    tags: prompt.tags || [],
+    user_id: user.id,
+  }
+
   const { data, error } = await supabase
     .from('prompts')
-    .insert({
-      ...prompt,
-      user_id: user.id,
-    })
+    .insert(prepareInsert(insertData))
     .select()
     .single()
 
@@ -46,9 +53,17 @@ export async function createPrompt(prompt: Omit<PromptInsert, 'user_id'>) {
 }
 
 export async function updatePrompt(id: string, updates: PromptUpdate) {
+  const updateData: Database['public']['Tables']['prompts']['Update'] = {
+    title: updates.title,
+    content: updates.content,
+    description: updates.description,
+    category: updates.category,
+    tags: updates.tags,
+  }
+
   const { data, error } = await supabase
     .from('prompts')
-    .update(updates)
+    .update(prepareUpdate(updateData))
     .eq('id', id)
     .select()
     .single()

@@ -1,5 +1,6 @@
 import { supabase } from '../supabase-client'
 import type { Database } from '../database.types'
+import { prepareInsert, prepareUpdate } from '../supabase-helpers'
 
 type Task = Database['public']['Tables']['tasks']['Row']
 type TaskInsert = Database['public']['Tables']['tasks']['Insert']
@@ -32,12 +33,20 @@ export async function createTask(task: Omit<TaskInsert, 'user_id'>) {
   } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
 
+  const insertData: Database['public']['Tables']['tasks']['Insert'] = {
+    title: task.title,
+    description: task.description,
+    priority: task.priority,
+    status: task.status || 'todo',
+    completed: task.completed || false,
+    tags: task.tags || [],
+    user_id: user.id,
+    due_date: task.due_date ? new Date(task.due_date).toISOString() : null,
+  }
+
   const { data, error } = await supabase
     .from('tasks')
-    .insert({
-      ...task,
-      user_id: user.id,
-    })
+    .insert(prepareInsert(insertData))
     .select()
     .single()
 
@@ -46,9 +55,19 @@ export async function createTask(task: Omit<TaskInsert, 'user_id'>) {
 }
 
 export async function updateTask(id: string, updates: TaskUpdate) {
+  const updateData: Database['public']['Tables']['tasks']['Update'] = {
+    title: updates.title,
+    description: updates.description,
+    priority: updates.priority,
+    status: updates.status,
+    completed: updates.completed,
+    tags: updates.tags,
+    due_date: updates.due_date ? new Date(updates.due_date).toISOString() : undefined,
+  }
+
   const { data, error } = await supabase
     .from('tasks')
-    .update(updates)
+    .update(prepareUpdate(updateData))
     .eq('id', id)
     .select()
     .single()
@@ -66,10 +85,20 @@ export async function deleteTask(id: string) {
 export async function toggleTask(id: string) {
   const task = await getTask(id)
 
-  return updateTask(id, {
+  const updateData: Database['public']['Tables']['tasks']['Update'] = {
     completed: !task.completed,
     completed_at: task.completed ? null : new Date().toISOString(),
-  })
+  }
+
+  const { data, error } = await supabase
+    .from('tasks')
+    .update(prepareUpdate(updateData))
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data as Task
 }
 
 // Task Comments
@@ -90,13 +119,15 @@ export async function addTaskComment(taskId: string, content: string) {
   } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
 
+  const insertData: Database['public']['Tables']['task_comments']['Insert'] = {
+    task_id: taskId,
+    user_id: user.id,
+    content,
+  }
+
   const { data, error } = await supabase
     .from('task_comments')
-    .insert({
-      task_id: taskId,
-      user_id: user.id,
-      content,
-    })
+    .insert(prepareInsert(insertData))
     .select()
     .single()
 

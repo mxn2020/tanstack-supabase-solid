@@ -1,12 +1,14 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, type JSX } from 'solid-js'
 import {
   CheckSquare,
   Sparkles,
   FolderKanban,
   Megaphone,
   LayoutDashboard,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideProps,
+} from 'lucide-solid'
+
+type LucideIcon = (props: LucideProps) => JSX.Element
 
 export type WorkspaceId =
   | 'dashboard'
@@ -76,14 +78,14 @@ const WorkspaceContext = createContext<WorkspaceContextType | undefined>(
   undefined
 )
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider(props: { children: JSX.Element }) {
   const getWorkspace = (id: WorkspaceId) => {
     return workspaces.find((w) => w.id === id)
   }
 
   return (
     <WorkspaceContext.Provider value={{ workspaces, getWorkspace }}>
-      {children}
+      {props.children}
     </WorkspaceContext.Provider>
   )
 }

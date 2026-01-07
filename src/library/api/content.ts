@@ -1,5 +1,6 @@
 import { supabase } from '../supabase-client'
 import type { Database } from '../database.types'
+import { prepareInsert, prepareUpdate } from '../supabase-helpers'
 
 type ContentPost = Database['public']['Tables']['content_posts']['Row']
 type ContentPostInsert = Database['public']['Tables']['content_posts']['Insert']
@@ -35,12 +36,23 @@ export async function createContentPost(
   } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
 
+  const insertData: Database['public']['Tables']['content_posts']['Insert'] = {
+    title: post.title,
+    content: post.content,
+    platform: post.platform,
+    content_type: post.content_type || 'text',
+    status: post.status || 'draft',
+    scheduled_date: post.scheduled_date,
+    published_date: post.published_date,
+    tags: post.tags || [],
+    category: post.category,
+    media: post.media,
+    user_id: user.id,
+  }
+
   const { data, error } = await supabase
     .from('content_posts')
-    .insert({
-      ...post,
-      user_id: user.id,
-    })
+    .insert(prepareInsert(insertData))
     .select()
     .single()
 
@@ -49,9 +61,22 @@ export async function createContentPost(
 }
 
 export async function updateContentPost(id: string, updates: ContentPostUpdate) {
+  const updateData: Database['public']['Tables']['content_posts']['Update'] = {
+    title: updates.title,
+    content: updates.content,
+    platform: updates.platform,
+    content_type: updates.content_type,
+    status: updates.status,
+    scheduled_date: updates.scheduled_date,
+    published_date: updates.published_date,
+    tags: updates.tags,
+    category: updates.category,
+    media: updates.media,
+  }
+
   const { data, error } = await supabase
     .from('content_posts')
-    .update(updates)
+    .update(prepareUpdate(updateData))
     .eq('id', id)
     .select()
     .single()

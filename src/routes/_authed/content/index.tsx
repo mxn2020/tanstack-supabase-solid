@@ -1,18 +1,18 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getContentPosts, createContentPost, deleteContentPost } from '../../../lib/api/content'
-import { Button, Card, Input, Select, Textarea, Badge } from '@tanstack-app/ui/react'
-import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { createFileRoute } from '@tanstack/solid-router'
+import { createQuery, createMutation, useQueryClient } from '@tanstack/solid-query'
+import { getContentPosts, createContentPost, deleteContentPost } from '../../../library/api/content'
+import { Button, Card, Input, Select, Textarea, Badge } from '@tanstack-app/ui/solid'
+import { Plus, Trash2 } from 'lucide-solid'
+import { createSignal, Show, For } from 'solid-js'
+import toast from 'solid-toast'
 
 export const Route = createFileRoute('/_authed/content/')({
   component: ContentPage,
 })
 
 function ContentPage() {
-  const [isCreating, setIsCreating] = useState(false)
-  const [newPost, setNewPost] = useState({
+  const [isCreating, setIsCreating] = createSignal(false)
+  const [newPost, setNewPost] = createSignal({
     title: '',
     content: '',
     platform: 'twitter' as const,
@@ -21,12 +21,15 @@ function ContentPage() {
 
   const queryClient = useQueryClient()
 
-  const { data: posts = [], isLoading } = useQuery({
+  const postsQuery = createQuery(() => ({
     queryKey: ['content-posts'],
     queryFn: getContentPosts,
-  })
+  }))
 
-  const createMutation = useMutation({
+  const posts = () => postsQuery.data ?? []
+  const isLoading = () => postsQuery.isLoading
+
+  const createPostMutation = createMutation(() => ({
     mutationFn: createContentPost,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['content-posts'] })
@@ -37,25 +40,25 @@ function ContentPage() {
     onError: () => {
       toast.error('Failed to create post')
     },
-  })
+  }))
 
-  const deleteMutation = useMutation({
+  const deletePostMutation = createMutation(() => ({
     mutationFn: deleteContentPost,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['content-posts'] })
       toast.success('Post deleted!')
     },
-  })
+  }))
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: SubmitEvent) => {
     e.preventDefault()
-    if (!newPost.title.trim() || !newPost.content.trim()) return
+    if (!newPost().title.trim() || !newPost().content.trim()) return
 
-    createMutation.mutate({
-      title: newPost.title,
-      content: newPost.content,
-      platform: newPost.platform,
-      content_type: newPost.content_type,
+    createPostMutation.mutate({
+      title: newPost().title,
+      content: newPost().content,
+      platform: newPost().platform,
+      content_type: newPost().content_type,
       status: 'draft',
       tags: [],
     })
@@ -82,43 +85,43 @@ function ContentPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-950 p-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="mb-8 flex items-center justify-between">
+    <div class="min-h-screen bg-neutral-950 p-8">
+      <div class="max-w-6xl mx-auto">
+        <div class="mb-8 flex items-center justify-between">
           <div>
-            <h1 className="text-4xl font-bold text-neutral-50 mb-2">Content</h1>
-            <p className="text-neutral-400">Plan your social media content</p>
+            <h1 class="text-4xl font-bold text-neutral-50 mb-2">Content</h1>
+            <p class="text-neutral-400">Plan your social media content</p>
           </div>
-          {!isCreating && (
+          <Show when={!isCreating()}>
             <Button onClick={() => setIsCreating(true)}>
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus class="w-4 h-4 mr-2" />
               New Post
             </Button>
-          )}
+          </Show>
         </div>
 
         {/* Create Form */}
-        {isCreating && (
-          <Card className="p-6 mb-6 bg-neutral-900 border-neutral-800">
-            <form onSubmit={handleCreate} className="space-y-4">
+        <Show when={isCreating()}>
+          <Card class="p-6 mb-6 bg-neutral-900 border-neutral-800">
+            <form onSubmit={handleCreate} class="space-y-4">
               <Input
-                value={newPost.title}
-                onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                value={newPost().title}
+                onInput={(e) => setNewPost({ ...newPost(), title: e.currentTarget.value })}
                 placeholder="Post title..."
-                className="bg-neutral-950 border-neutral-800 text-neutral-50"
+                class="bg-neutral-950 border-neutral-800 text-neutral-50"
               />
               <Textarea
-                value={newPost.content}
-                onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
+                value={newPost().content}
+                onInput={(e) => setNewPost({ ...newPost(), content: e.currentTarget.value })}
                 placeholder="Post content..."
                 rows={4}
-                className="bg-neutral-950 border-neutral-800 text-neutral-50"
+                class="bg-neutral-950 border-neutral-800 text-neutral-50"
               />
-              <div className="grid grid-cols-2 gap-4">
+              <div class="grid grid-cols-2 gap-4">
                 <Select
-                  value={newPost.platform}
+                  value={newPost().platform}
                   onValueChange={(value: any) =>
-                    setNewPost({ ...newPost, platform: value })
+                    setNewPost({ ...newPost(), platform: value })
                   }
                 >
                   <option value="twitter">Twitter</option>
@@ -131,9 +134,9 @@ function ContentPage() {
                   <option value="threads">Threads</option>
                 </Select>
                 <Select
-                  value={newPost.content_type}
+                  value={newPost().content_type}
                   onValueChange={(value: any) =>
-                    setNewPost({ ...newPost, content_type: value })
+                    setNewPost({ ...newPost(), content_type: value })
                   }
                 >
                   <option value="text">Text</option>
@@ -143,8 +146,8 @@ function ContentPage() {
                   <option value="article">Article</option>
                 </Select>
               </div>
-              <div className="flex gap-2">
-                <Button type="submit" disabled={createMutation.isPending}>
+              <div class="flex gap-2">
+                <Button type="submit" disabled={createPostMutation.isPending}>
                   Create Post
                 </Button>
                 <Button
@@ -160,52 +163,59 @@ function ContentPage() {
               </div>
             </form>
           </Card>
-        )}
+        </Show>
 
         {/* Posts List */}
-        {isLoading ? (
-          <div className="text-center text-neutral-400 py-8">Loading posts...</div>
-        ) : posts.length === 0 ? (
-          <Card className="p-12 text-center bg-neutral-900 border-neutral-800">
-            <p className="text-neutral-400 mb-4">No posts yet. Create your first post!</p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {posts.map((post) => (
-              <Card
-                key={post.id}
-                className="p-6 bg-neutral-900 border-neutral-800 hover:border-neutral-700 transition-colors"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-neutral-50 mb-2">
-                      {post.title}
-                    </h3>
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      <Badge className={statusColors[post.status]}>
-                        {post.status}
-                      </Badge>
-                      <Badge className={platformColors[post.platform]}>
-                        {post.platform}
-                      </Badge>
-                      <Badge className="bg-purple-500/10 text-purple-500">
-                        {post.content_type}
-                      </Badge>
-                    </div>
-                  </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => deleteMutation.mutate(post.id)}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-                <p className="text-sm text-neutral-400 line-clamp-2">{post.content}</p>
+        <Show
+          when={!isLoading()}
+          fallback={<div class="text-center text-neutral-400 py-8">Loading posts...</div>}
+        >
+          <Show
+            when={posts().length > 0}
+            fallback={
+              <Card class="p-12 text-center bg-neutral-900 border-neutral-800">
+                <p class="text-neutral-400 mb-4">No posts yet. Create your first post!</p>
               </Card>
-            ))}
-          </div>
-        )}
+            }
+          >
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <For each={posts()}>
+                {(post) => (
+                  <Card
+                    class="p-6 bg-neutral-900 border-neutral-800 hover:border-neutral-700 transition-colors"
+                  >
+                    <div class="flex items-start justify-between mb-3">
+                      <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-neutral-50 mb-2">
+                          {post.title}
+                        </h3>
+                        <div class="flex flex-wrap gap-2 mb-3">
+                          <Badge class={statusColors[post.status]}>
+                            {post.status}
+                          </Badge>
+                          <Badge class={platformColors[post.platform]}>
+                            {post.platform}
+                          </Badge>
+                          <Badge class="bg-purple-500/10 text-purple-500">
+                            {post.content_type}
+                          </Badge>
+                        </div>
+                      </div>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => deletePostMutation.mutate(post.id)}
+                      >
+                        <Trash2 class="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <p class="text-sm text-neutral-400 line-clamp-2">{post.content}</p>
+                  </Card>
+                )}
+              </For>
+            </div>
+          </Show>
+        </Show>
       </div>
     </div>
   )

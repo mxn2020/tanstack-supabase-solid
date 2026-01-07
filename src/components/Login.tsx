@@ -1,18 +1,28 @@
-import { useRouter } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
+import { useRouter } from '@tanstack/solid-router'
+import { useServerFn } from '@tanstack/solid-start'
 import { useMutation } from '../hooks/useMutation'
-import { loginFn } from '../routes/_authed'
 import { signupFn } from '../routes/signup'
 import { Auth } from './Auth'
+import { Show } from 'solid-js'
 
 export function Login() {
   const router = useRouter()
 
   const loginMutation = useMutation({
-    fn: loginFn,
+    fn: async (data: { email: string; password: string }) => {
+      // Implement login directly here since loginFn is not exported
+      const { auth } = await import('../library/adapters')
+      try {
+        await auth.signIn(data.email, data.password)
+        return { error: false, message: '' }
+      } catch (error: any) {
+        return { error: true, message: error.message || 'Login failed' }
+      }
+    },
     onSuccess: async (ctx) => {
       if (!ctx.data?.error) {
         await router.invalidate()
+        // @ts-ignore - Solid Router navigate signature
         router.navigate({ to: '/' })
         return
       }
@@ -31,31 +41,31 @@ export function Login() {
         const formData = new FormData(e.target as HTMLFormElement)
 
         loginMutation.mutate({
-          data: {
-            email: formData.get('email') as string,
-            password: formData.get('password') as string,
-          },
+          email: formData.get('email') as string,
+          password: formData.get('password') as string,
         })
       }}
       afterSubmit={
-        loginMutation.data ? (
+        <Show when={loginMutation.data}>
           <>
-            <div className="text-red-400">{loginMutation.data.message}</div>
-            {loginMutation.data.error &&
-            loginMutation.data.message === 'Invalid login credentials' ? (
+            <div class="text-red-400">{loginMutation.data?.message}</div>
+            <Show
+              when={
+                loginMutation.data?.error &&
+                loginMutation.data?.message === 'Invalid login credentials'
+              }
+            >
               <div>
                 <button
-                  className="text-blue-500"
+                  class="text-blue-500"
                   onClick={(e) => {
                     const formData = new FormData(
                       (e.target as HTMLButtonElement).form!,
                     )
 
                     signupMutation.mutate({
-                      data: {
-                        email: formData.get('email') as string,
-                        password: formData.get('password') as string,
-                      },
+                      email: formData.get('email') as string,
+                      password: formData.get('password') as string,
                     })
                   }}
                   type="button"
@@ -63,9 +73,9 @@ export function Login() {
                   Sign up instead?
                 </button>
               </div>
-            ) : null}
+            </Show>
           </>
-        ) : null
+        </Show>
       }
     />
   )

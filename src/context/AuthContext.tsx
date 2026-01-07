@@ -1,28 +1,29 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react'
+  onMount,
+  onCleanup,
+  createSignal,
+  type JSX,
+} from 'solid-js'
 import { type User, type Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase-client'
+import { supabase } from '../library/supabase-client'
 
 interface AuthContextType {
-  user: User | null
-  session: Session | null
-  loading: boolean
+  user: () => User | null
+  session: () => Session | null
+  loading: () => boolean
   signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
+export function AuthProvider(props: { children: JSX.Element }) {
+  const [user, setUser] = createSignal<User | null>(null)
+  const [session, setSession] = createSignal<Session | null>(null)
+  const [loading, setLoading] = createSignal(true)
 
-  useEffect(() => {
+  onMount(() => {
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
@@ -39,8 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     })
 
-    return () => subscription.unsubscribe()
-  }, [])
+    onCleanup(() => subscription.unsubscribe())
+  })
 
   const signOut = async () => {
     await supabase.auth.signOut()
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, session, loading, signOut }}>
-      {children}
+      {props.children}
     </AuthContext.Provider>
   )
 }

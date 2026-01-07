@@ -1,27 +1,30 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getPrompts, createPrompt, deletePrompt, toggleFavorite } from '../../../lib/api/prompts'
-import { Button, Card, Input, Textarea } from '@tanstack-app/ui/react'
-import { Plus, Trash2, Star } from 'lucide-react'
-import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { createFileRoute } from '@tanstack/solid-router'
+import { createQuery, createMutation, useQueryClient } from '@tanstack/solid-query'
+import { getPrompts, createPrompt, deletePrompt, toggleFavorite } from '../../../library/api/prompts'
+import { Button, Card, Input, Textarea } from '@tanstack-app/ui/solid'
+import { Plus, Trash2, Star } from 'lucide-solid'
+import { createSignal, Show, For } from 'solid-js'
+import toast from 'solid-toast'
 
 export const Route = createFileRoute('/_authed/prompts/')({
   component: PromptsPage,
 })
 
 function PromptsPage() {
-  const [isCreating, setIsCreating] = useState(false)
-  const [newPrompt, setNewPrompt] = useState({ title: '', content: '' })
+  const [isCreating, setIsCreating] = createSignal(false)
+  const [newPrompt, setNewPrompt] = createSignal({ title: '', content: '' })
 
   const queryClient = useQueryClient()
 
-  const { data: prompts = [], isLoading } = useQuery({
+  const promptsQuery = createQuery(() => ({
     queryKey: ['prompts'],
     queryFn: getPrompts,
-  })
+  }))
 
-  const createMutation = useMutation({
+  const prompts = () => promptsQuery.data ?? []
+  const isLoading = () => promptsQuery.isLoading
+
+  const createMutation = createMutation(() => ({
     mutationFn: createPrompt,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prompts'] })
@@ -32,30 +35,30 @@ function PromptsPage() {
     onError: () => {
       toast.error('Failed to create prompt')
     },
-  })
+  }))
 
-  const deleteMutation = useMutation({
+  const deleteMutation = createMutation(() => ({
     mutationFn: deletePrompt,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prompts'] })
       toast.success('Prompt deleted!')
     },
-  })
+  }))
 
-  const toggleFavoriteMutation = useMutation({
+  const toggleFavoriteMutation = createMutation(() => ({
     mutationFn: toggleFavorite,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prompts'] })
     },
-  })
+  }))
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: SubmitEvent) => {
     e.preventDefault()
-    if (!newPrompt.title.trim() || !newPrompt.content.trim()) return
+    if (!newPrompt().title.trim() || !newPrompt().content.trim()) return
 
     createMutation.mutate({
-      title: newPrompt.title,
-      content: newPrompt.content,
+      title: newPrompt().title,
+      content: newPrompt().content,
       favorite: false,
       usage_count: 0,
       is_public: false,
@@ -65,39 +68,39 @@ function PromptsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-950 p-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="mb-8 flex items-center justify-between">
+    <div class="min-h-screen bg-neutral-950 p-8">
+      <div class="max-w-6xl mx-auto">
+        <div class="mb-8 flex items-center justify-between">
           <div>
-            <h1 className="text-4xl font-bold text-neutral-50 mb-2">Prompts</h1>
-            <p className="text-neutral-400">Your AI prompt library</p>
+            <h1 class="text-4xl font-bold text-neutral-50 mb-2">Prompts</h1>
+            <p class="text-neutral-400">Your AI prompt library</p>
           </div>
-          {!isCreating && (
+          <Show when={!isCreating()}>
             <Button onClick={() => setIsCreating(true)}>
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus class="w-4 h-4 mr-2" />
               New Prompt
             </Button>
-          )}
+          </Show>
         </div>
 
         {/* Create Form */}
-        {isCreating && (
-          <Card className="p-6 mb-6 bg-neutral-900 border-neutral-800">
-            <form onSubmit={handleCreate} className="space-y-4">
+        <Show when={isCreating()}>
+          <Card class="p-6 mb-6 bg-neutral-900 border-neutral-800">
+            <form onSubmit={handleCreate} class="space-y-4">
               <Input
-                value={newPrompt.title}
-                onChange={(e) => setNewPrompt({ ...newPrompt, title: e.target.value })}
+                value={newPrompt().title}
+                onInput={(e) => setNewPrompt({ ...newPrompt(), title: e.currentTarget.value })}
                 placeholder="Prompt title..."
-                className="bg-neutral-950 border-neutral-800 text-neutral-50"
+                class="bg-neutral-950 border-neutral-800 text-neutral-50"
               />
               <Textarea
-                value={newPrompt.content}
-                onChange={(e) => setNewPrompt({ ...newPrompt, content: e.target.value })}
+                value={newPrompt().content}
+                onInput={(e) => setNewPrompt({ ...newPrompt(), content: e.currentTarget.value })}
                 placeholder="Prompt content..."
                 rows={6}
-                className="bg-neutral-950 border-neutral-800 text-neutral-50"
+                class="bg-neutral-950 border-neutral-800 text-neutral-50"
               />
-              <div className="flex gap-2">
+              <div class="flex gap-2">
                 <Button type="submit" disabled={createMutation.isPending}>
                   Create Prompt
                 </Button>
@@ -114,52 +117,59 @@ function PromptsPage() {
               </div>
             </form>
           </Card>
-        )}
+        </Show>
 
         {/* Prompts List */}
-        {isLoading ? (
-          <div className="text-center text-neutral-400 py-8">Loading prompts...</div>
-        ) : prompts.length === 0 ? (
-          <Card className="p-12 text-center bg-neutral-900 border-neutral-800">
-            <p className="text-neutral-400 mb-4">No prompts yet. Create your first prompt!</p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {prompts.map((prompt) => (
-              <Card
-                key={prompt.id}
-                className="p-6 bg-neutral-900 border-neutral-800 hover:border-neutral-700 transition-colors"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <h3 className="text-lg font-semibold text-neutral-50">{prompt.title}</h3>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => toggleFavoriteMutation.mutate(prompt.id)}
-                      className="text-neutral-400 hover:text-yellow-500 transition-colors"
-                    >
-                      <Star
-                        className={`w-5 h-5 ${prompt.favorite ? 'fill-yellow-500 text-yellow-500' : ''}`}
-                      />
-                    </button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => deleteMutation.mutate(prompt.id)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-                <p className="text-sm text-neutral-400 line-clamp-3">{prompt.content}</p>
-                {prompt.usage_count > 0 && (
-                  <p className="text-xs text-neutral-500 mt-3">
-                    Used {prompt.usage_count} times
-                  </p>
-                )}
+        <Show
+          when={!isLoading()}
+          fallback={<div class="text-center text-neutral-400 py-8">Loading prompts...</div>}
+        >
+          <Show
+            when={prompts().length > 0}
+            fallback={
+              <Card class="p-12 text-center bg-neutral-900 border-neutral-800">
+                <p class="text-neutral-400 mb-4">No prompts yet. Create your first prompt!</p>
               </Card>
-            ))}
-          </div>
-        )}
+            }
+          >
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <For each={prompts()}>
+                {(prompt) => (
+                  <Card
+                    class="p-6 bg-neutral-900 border-neutral-800 hover:border-neutral-700 transition-colors"
+                  >
+                    <div class="flex items-start justify-between mb-3">
+                      <h3 class="text-lg font-semibold text-neutral-50">{prompt.title}</h3>
+                      <div class="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleFavoriteMutation.mutate(prompt.id)}
+                          class="text-neutral-400 hover:text-yellow-500 transition-colors"
+                        >
+                          <Star
+                            class={`w-5 h-5 ${prompt.favorite ? 'fill-yellow-500 text-yellow-500' : ''}`}
+                          />
+                        </button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => deleteMutation.mutate(prompt.id)}
+                        >
+                          <Trash2 class="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <p class="text-sm text-neutral-400 line-clamp-3">{prompt.content}</p>
+                    <Show when={prompt.usage_count > 0}>
+                      <p class="text-xs text-neutral-500 mt-3">
+                        Used {prompt.usage_count} times
+                      </p>
+                    </Show>
+                  </Card>
+                )}
+              </For>
+            </div>
+          </Show>
+        </Show>
       </div>
     </div>
   )

@@ -1,44 +1,41 @@
-import * as React from 'react'
+import { createSignal } from 'solid-js'
 
 export function useMutation<TVariables, TData, TError = Error>(opts: {
   fn: (variables: TVariables) => Promise<TData>
   onSuccess?: (ctx: { data: TData }) => void | Promise<void>
 }) {
-  const [submittedAt, setSubmittedAt] = React.useState<number | undefined>()
-  const [variables, setVariables] = React.useState<TVariables | undefined>()
-  const [error, setError] = React.useState<TError | undefined>()
-  const [data, setData] = React.useState<TData | undefined>()
-  const [status, setStatus] = React.useState<
+  const [submittedAt, setSubmittedAt] = createSignal<number | undefined>()
+  const [variables, setVariables] = createSignal<TVariables | undefined>()
+  const [error, setError] = createSignal<TError | undefined>()
+  const [data, setData] = createSignal<TData | undefined>()
+  const [status, setStatus] = createSignal<
     'idle' | 'pending' | 'success' | 'error'
   >('idle')
 
-  const mutate = React.useCallback(
-    async (variables: TVariables): Promise<TData | undefined> => {
-      setStatus('pending')
-      setSubmittedAt(Date.now())
-      setVariables(variables)
-      //
-      try {
-        const data = await opts.fn(variables)
-        await opts.onSuccess?.({ data })
-        setStatus('success')
-        setError(undefined)
-        setData(data)
-        return data
-      } catch (err) {
-        setStatus('error')
-        setError(err as TError)
-      }
-    },
-    [opts.fn],
-  )
+  const mutate = async (variables: TVariables): Promise<TData | undefined> => {
+    setStatus('pending')
+    setSubmittedAt(Date.now())
+    setVariables(variables)
+
+    try {
+      const result = await opts.fn(variables)
+      await opts.onSuccess?.({ data: result })
+      setStatus('success')
+      setError(undefined)
+      setData(result)
+      return result
+    } catch (err) {
+      setStatus('error')
+      setError(err as TError)
+    }
+  }
 
   return {
-    status,
-    variables,
-    submittedAt,
+    get status() { return status() },
+    get variables() { return variables() },
+    get submittedAt() { return submittedAt() },
     mutate,
-    error,
-    data,
+    get error() { return error() },
+    get data() { return data() },
   }
 }

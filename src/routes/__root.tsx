@@ -4,20 +4,20 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
-} from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
-import { createServerFn } from '@tanstack/react-start'
-import * as React from 'react'
+} from '@tanstack/solid-router'
+import { TanStackRouterDevtools } from '@tanstack/solid-router-devtools'
+import { createServerFn } from '@tanstack/solid-start'
+import type { JSX } from 'solid-js'
 import { DefaultCatchBoundary } from '../components/DefaultCatchBoundary'
 import { NotFound } from '../components/NotFound'
 import { AuthProvider } from '../context/AuthContext'
 import { WorkspaceProvider } from '../context/WorkspaceContext'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import { Toaster } from 'react-hot-toast'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
+import { SolidQueryDevtools } from '@tanstack/solid-query-devtools'
+import { Toaster } from 'solid-toast'
 import appCss from '../styles/app.css?url'
 import { seo } from '../utils/seo'
-import { getSupabaseServerClient } from '../lib/supabase-server'
+import { getSupabaseServerClient } from '../library/supabase-server'
 
 const queryClient = new QueryClient()
 
@@ -52,8 +52,8 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       ...seo({
-        title: 'React Supabase Boilerplate | Full-Stack React Framework',
-        description: `A comprehensive React boilerplate with Supabase, featuring Tasks, Prompts, Projects, and Content management.`,
+        title: 'Solid Supabase Boilerplate | Full-Stack Solid Framework',
+        description: `A comprehensive Solid boilerplate with Supabase, featuring Tasks, Prompts, Projects, and Content management.`,
       }),
     ],
     links: [
@@ -98,25 +98,22 @@ function RootComponent() {
   )
 }
 
-function RootDocument({ children }: { children: React.ReactNode }) {
+function RootDocument(props: { children: JSX.Element }) {
   return (
     <html>
       <head>
         <HeadContent />
       </head>
-      <body className="bg-neutral-950 text-neutral-50 antialiased">
+      <body class="bg-neutral-950 text-neutral-50 antialiased">
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <WorkspaceProvider>
-              {children}
+              {props.children}
               <Toaster
                 position="top-right"
-                toastOptions={{
-                  className: 'bg-neutral-900 text-neutral-50',
-                  duration: 3000,
-                }}
+                gutter={8}
               />
-              <ReactQueryDevtools initialIsOpen={false} />
+              <SolidQueryDevtools initialIsOpen={false} />
               <TanStackRouterDevtools position="bottom-right" />
             </WorkspaceProvider>
           </AuthProvider>

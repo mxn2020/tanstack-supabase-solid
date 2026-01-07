@@ -1,4 +1,4 @@
-import { getCookies, setCookie } from '@tanstack/react-start/server'
+import { getCookies, setCookie } from '@tanstack/solid-start/server'
 import { createServerClient } from '@supabase/ssr'
 import type { Database } from './database.types'
 
@@ -14,7 +14,7 @@ export function getSupabaseServerClient() {
             value,
           }))
         },
-        setAll(cookies) {
+        setAll(cookies: Array<{ name: string; value: string }>) {
           cookies.forEach((cookie) => {
             setCookie(cookie.name, cookie.value)
           })
